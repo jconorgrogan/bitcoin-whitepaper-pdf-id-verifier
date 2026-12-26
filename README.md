@@ -1,44 +1,77 @@
-# Bitcoin whitepaper PDF ID verifier
+# Bitcoin Whitepaper PDF Verifier
 
-## Executive summary
+When OpenOffice.org 2.4 exported each Bitcoin whitepaper PDF, it left a hidden 32-character digital fingerprint. We recovered temporary file paths and export times that reproduce the fingerprints of all three original editions exactly. You can [verify every bit offline](#verify-it-yourself-in-10-seconds) in under a second.
 
-**All three PDF identifiers match, byte for byte.** OpenOffice.org 2.4 used a temporary file URL and a precise timestamp alongside document metadata when it generated each PDF's `/ID`. The three recovered inputs share the same lowercase directory, `file:///d:/tmp`. None of the paths contains a username.
+## Why people cared
 
-| Edition | Recovered temporary file URL (`m_aContext.URL`) |
-| --- | --- |
-| `oct03` · October 3, 2008 draft | `file:///d:/tmp/svi9d.tmp/svial.tmp` |
-| `nov11` · November 11, 2008, Nicholas Bohm's COPA Exhibit NB1 | `file:///d:/tmp/svnpe.tmp/sv55.tmp` |
-| `mar24` · March 24, 2009, `bitcoin.pdf` | `file:///d:/tmp/sv32m.tmp/sv33g.tmp` |
+Could the fingerprints reveal Satoshi Nakamoto's Windows account name? The default Windows XP folder for temporary files included the username. **All three matching paths use `d:\tmp` and reveal no username.**
 
-A *preimage* is an input that produces a given hash. [The verifier](verify.py) takes these three fixed inputs, hashes each with two MD5 implementations, and compares both results with the original PDF trailer. Readers can check the matches offline without running OpenOffice. The matches alone cannot identify who exported the files or which device they used.
-
-## Quickstart
-
-Run from the repository root with Python 3.9 or newer. The verifier uses only the standard library and makes no network requests.
-
-```sh
-python3 verify.py
+```text
+Windows XP default    C:\Documents and Settings\<YOUR_USERNAME>\Local Settings\Temp\...
+All three matches     d:\tmp\...
 ```
 
-A successful full run ends with `3/3 IDs, 384/384 bits verified`. Each PDF contributes one 128-bit identifier. Each trailer repeats that identifier twice, and the verifier checks both copies but counts it once.
+OpenOffice.org 2.4 on Windows used a calculation called MD5 to combine three pieces of information into one fingerprint (the PDF's `/ID`).
 
-| Command | Coverage |
+1. **When** it exported the PDF, down to the millisecond.
+2. **Where** it saved a temporary copy, including the folder and filename.
+3. **Document details** such as the software name and creation date, also called metadata.
+
+The PDFs record whole seconds but omit the milliseconds and temporary paths. If the exports had used the Windows XP default, recovering those paths could have exposed Satoshi's username.
+
+## What we recovered
+
+| Edition | Date | Recovered temporary file path | Match status |
+| --- | --- | --- | --- |
+| Draft (`oct03`) | October 3, 2008 | `file:///d:/tmp/svi9d.tmp/svial.tmp` | Exact 128-bit match |
+| Court copy, Exhibit NB1 (`nov11`) | November 11, 2008 | `file:///d:/tmp/svnpe.tmp/sv55.tmp` | Exact 128-bit match |
+| `bitcoin.pdf` (`mar24`) | March 24, 2009 | `file:///d:/tmp/sv32m.tmp/sv33g.tmp` | Exact 128-bit match |
+
+## Verify It Yourself in 10 Seconds
+
+With Git and Python 3.9+ installed, paste this into a terminal to download the files and check all three fingerprints bit for bit.
+
+```sh
+git clone https://github.com/jconorgrogan/bitcoin-whitepaper-pdf-id-verifier.git && cd bitcoin-whitepaper-pdf-id-verifier && python3 verify.py
+```
+
+**Look for `3/3 IDs, 384/384 bits verified` on the last line.** After the download, [the verifier](verify.py) typically runs in under a second. It makes zero internet requests and needs no third-party packages or OpenOffice installation.
+
+To check your own copy, put your downloaded `bitcoin.pdf` in a folder and replace `/path/to/your/pdfs` below with that folder's path. You can check just that file. A match gives `1/1 IDs, 128/128 bits verified`.
+
+| Command | What it checks |
 | --- | --- |
-| `python3 verify.py` | Requires all three files in `pdfs/` next to the script, even when launched from elsewhere. |
-| `python3 verify.py --pdf-dir /path/to/your/pdfs` | Checks one or more independently obtained files under the exact names below. A directory containing only `bitcoin.pdf` yields `1/1 IDs, 128/128 bits verified`. |
-| `python3 verify.py --no-pdfs` | Uses the embedded metadata and identifiers. This mode checks the arithmetic only and never reads a PDF. |
+| `python3 verify.py` | All three PDFs in `pdfs/` next to the script. All three are required, even when you run the script from elsewhere. |
+| `python3 verify.py --pdf-dir /path/to/your/pdfs` | One or more PDFs in your folder. Use the exact filenames in the technical table below. Every recognized file present must pass. |
+| `python3 verify.py --no-pdfs` | The calculation alone, using the built-in metadata and identifiers. This mode never reads a PDF. |
 
-The program exits with status 0 on success. A failed check or an explicit directory with no recognized files returns a nonzero status. An explicit directory may omit editions, but every recognized file present must pass.
+The program exits with status 0 on success. A failed check or a folder with no recognized filenames returns a nonzero status.
 
-To check all file hashes separately, run
+To check the three bundled files separately against the [SHA-256 manifest](pdfs/SHA256SUMS.txt), run this from the repository root.
 
 ```sh
 (cd pdfs && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-The [manifest](pdfs/SHA256SUMS.txt) uses bare filenames. Running `shasum -a 256 -c pdfs/SHA256SUMS.txt` from the root would look for the PDFs in the wrong directory.
+The manifest lists bare filenames, so `shasum -a 256 -c pdfs/SHA256SUMS.txt` from the root would look for the PDFs in the wrong directory.
 
-## Verification results
+## What This Proves
+
+- For each reference PDF, the listed inputs reproduce every bit of its 128-bit (16-byte) identifier. The verifier checks both copies stored in the PDF and counts the identifier once. The file hashes and internal checksums also match.
+- All three matching URLs share `d:\tmp` and expose no account name. None of the three `/Info` dictionaries has an `/Author` field.
+- Nicholas Bohm's COPA Exhibit NB1 passes the same checks and fits the same export pattern as the October draft and March edition. All three are consistent with a common export configuration.
+
+## What This Does Not Prove
+
+- **Authorship or provenance.** A PDF identifier carries no signature. The 384 bits count three comparisons. They give no probability of authorship and cannot authenticate the chain of custody of Exhibit NB1. A match also cannot prove that only one set of inputs could produce that fingerprint.
+- **A single device.** A Windows XP ACPI multiprocessor HAL is one possible explanation for the timing. The observations cannot establish that the exports came from the same physical device, identify an operating system or HAL, prove a dual-core CPU, or distinguish bare metal from a virtual machine.
+- **Intent.** A developer following Unix-on-Windows conventions might use `d:\tmp`. Someone deliberately isolating temporary files for operational security might choose the same path. The drive letter reveals neither the storage medium nor the reason for the choice.
+
+## Technical Deep Dive (For Cryptographers and Developers)
+
+A *preimage* is an input that produces a given hash. The verifier takes three fixed preimages, hashes each with two MD5 implementations and compares both results with the corresponding PDF trailer.
+
+### Verification results
 
 The first two columns identify the files and their stored dates. The URL and fractional time come from the fixed examples. The last column shows the value shared by the raw identifier and both computed digests.
 
@@ -60,7 +93,7 @@ The first two columns identify the files and their stored dates. The URL and fra
 | `nov11` | 184,171 | `34F0F5B5B6D9FFA3BECB3A3AABF39B1D` | 201 |
 | `mar24` | 184,097 | `6F72EA7514DFAD23FABCC7A550021AF7` | 203 |
 
-## How OpenOffice.org 2.4 constructed these IDs
+### How OpenOffice.org 2.4 constructed these IDs
 
 In `pdfwriter_impl.cxx`, `PDFWriterImpl::setDocInfo` passes three consecutive byte sequences to a single MD5 context. The Win32 representation matters.
 
@@ -75,18 +108,6 @@ The streaming Python port follows the little-endian routines in `sal/rtl/source/
 In `tempfile.cxx`, `CreateTempName_Impl` uses radix 26 with digits `0-9` and `a-p`. The verifier decodes each token between `sv` and `.tmp`. The distance `k = (file - directory) mod 17576` wraps in NB1, where `135 - 16212 + 17576 = 1499`. This distance alone gives no elapsed time.
 
 At 64 Hz, a tick lasts 15.625 ms. With tick zero at the start of a second, truncating `1000 × tick / 64` to whole milliseconds gives 140, 828 and 203 ms for the three listed ticks. This calculation checks compatibility with a clock model. It does not measure the original clock.
-
-## What This Proves
-
-- For each reference PDF, the listed input reproduces both copies of its 16-byte identifier. The file hashes and internal checksums also match.
-- All three matching URLs share `d:\tmp` and expose no account name. None of the three `/Info` dictionaries has an `/Author` field.
-- NB1 passes the same checks as the October draft and March edition. All three examples fit a common export configuration.
-
-## What This Does Not Prove
-
-- **Authorship or provenance.** A PDF identifier carries no signature. The 384 bits count three comparisons. They give no probability of authorship, establish no unique preimage and cannot authenticate the chain of custody of Exhibit NB1.
-- **A single device.** A Windows XP ACPI multiprocessor HAL is one possible explanation for the timing. The observations cannot establish that the exports came from the same physical device, identify an operating system or HAL, prove a dual-core CPU, or distinguish bare metal from a virtual machine.
-- **Intent.** A developer following Unix-on-Windows conventions might use `d:\tmp`. Someone deliberately isolating temporary files for operational security might choose the same path. The drive letter reveals neither the storage medium nor the reason for the choice.
 
 ## License
 
