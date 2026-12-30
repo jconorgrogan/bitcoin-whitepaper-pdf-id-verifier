@@ -109,6 +109,12 @@ In `tempfile.cxx`, `CreateTempName_Impl` uses radix 26 with digits `0-9` and `a-
 
 At 64 Hz, a tick lasts 15.625 ms. With tick zero at the start of a second, truncating `1000 × tick / 64` to whole milliseconds gives 140, 828 and 203 ms for the three listed ticks. This calculation checks compatibility with a clock model. It does not measure the original clock.
 
+## Donations
+
+If you found this research useful, Bitcoin donations are welcome:
+
+`bc1qev5sndfeucetuekdnld5luske42k0jdq09h2qr`
+
 ## License
 
 The [MIT license](LICENSE) covers the verifier and its documentation. The original whitepapers are included as reference files and retain their existing rights.
